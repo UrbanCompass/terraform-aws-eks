@@ -83,6 +83,24 @@ module "eks" {
     enabled = true
   }
 
+  kube_scheduler_config = {
+    node_resources_fit = {
+      scoring_strategy = {
+        type = "MostAllocated"
+        resources = [
+          {
+            name   = "cpu"
+            weight = 1
+          },
+          {
+            name   = "memory"
+            weight = 1
+          },
+        ]
+      }
+    }
+  }
+
   vpc_id                   = module.vpc.vpc_id
   subnet_ids               = module.vpc.private_subnets
   control_plane_subnet_ids = module.vpc.intra_subnets
@@ -114,6 +132,13 @@ module "eks" {
     al2023_nodeadm = {
       ami_type                       = "AL2023_x86_64_STANDARD"
       use_latest_ami_release_version = true
+
+      warm_pool_config = {
+        max_group_prepared_capacity = 2
+        min_size                    = 1
+        pool_state                  = "STOPPED"
+        reuse_on_scale_in           = true
+      }
 
       cloudinit_pre_nodeadm = [
         {
@@ -318,17 +343,18 @@ module "eks" {
     }
 
     efa = {
-      # Disabling automatic creation due to instance type/quota availability
-      # Can be enabled when appropriate for testing/validation
-      create = false
-
       # The EKS AL2023 NVIDIA AMI provides all of the necessary components
       # for accelerated workloads w/ EFA
       ami_type       = "AL2023_x86_64_NVIDIA"
-      instance_types = ["p5e.48xlarge"]
+      instance_types = ["p4d.24xlarge"]
+
+      # Setting to zero so all resources are created *EXCEPT the EC2 instances
+      min_size     = 0
+      max_size     = 1
+      desired_size = 0
 
       # Mount instance store volumes in RAID-0 for kubelet and containerd
-      # https://github.com/awslabs/amazon-eks-ami/blob/master/doc/USER_GUIDE.md#raid-0-for-kubelet-and-containerd-raid0
+      # https://awslabs.github.io/amazon-eks-ami/nodeadm/doc/api/#localstorageoptions
       cloudinit_pre_nodeadm = [
         {
           content_type = "application/node.eks.aws"
@@ -350,11 +376,7 @@ module "eks" {
       # 3. Expose all of the available EFA interfaces on the launch template
       enable_efa_support = true
       enable_efa_only    = true
-      efa_indices        = [0, 4, 8, 12]
-
-      min_size     = 1
-      max_size     = 1
-      desired_size = 1
+      efa_indices        = [0]
 
       labels = {
         "vpc.amazonaws.com/efa.present" = "true"
@@ -407,6 +429,12 @@ module "eks" {
           }
         }
       }
+    }
+
+    no-policy = {
+      kubernetes_groups = ["something"]
+      principal_arn     = data.aws_caller_identity.current.arn
+      user_name         = "someone"
     }
   }
 
