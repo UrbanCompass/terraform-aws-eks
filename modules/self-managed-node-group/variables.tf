@@ -224,9 +224,18 @@ variable "capacity_reservation_specification" {
 variable "cpu_options" {
   description = "The CPU options for the instance"
   type = object({
-    amd_sev_snp      = optional(string)
-    core_count       = optional(number)
-    threads_per_core = optional(number)
+    amd_sev_snp           = optional(string)
+    core_count            = optional(number)
+    nested_virtualization = optional(string)
+    threads_per_core      = optional(number)
+  })
+  default = null
+}
+
+variable "network_performance_options" {
+  description = "The network performance options for the instance"
+  type = object({
+    bandwidth_weighting = optional(string)
   })
   default = null
 }
@@ -311,7 +320,6 @@ variable "network_interfaces" {
     primary_ipv6         = optional(bool)
     private_ip_address   = optional(string)
     security_groups      = optional(list(string), [])
-    subnet_id            = optional(string)
   }))
   default  = []
   nullable = false
@@ -322,6 +330,7 @@ variable "placement" {
   type = object({
     affinity                = optional(string)
     availability_zone       = optional(string)
+    group_id                = optional(string)
     group_name              = optional(string)
     host_id                 = optional(string)
     host_resource_group_arn = optional(string)
@@ -333,10 +342,9 @@ variable "placement" {
 }
 
 variable "create_placement_group" {
-  description = "Determines whether a placement group is created & used by the node group"
+  description = "Determines whether a placement group is created & used by the node group. Defaults to `true` when `enable_efa_support` is `true`, otherwise `false`. Set to `false` to use EFA without a placement group, or with an existing placement group provided through `placement.group_name`"
   type        = bool
-  default     = false
-  nullable    = false
+  default     = null
 }
 
 variable "private_dns_name_options" {
@@ -359,6 +367,7 @@ variable "ami_id" {
   description = "The AMI from which to launch the instance"
   type        = string
   default     = ""
+  nullable    = false
 }
 
 variable "ami_type" {
@@ -598,12 +607,6 @@ variable "context" {
   default     = null
 }
 
-variable "desired_capacity_type" {
-  description = "The unit of measurement for the value specified for desired_capacity"
-  type        = string
-  default     = "units"
-}
-
 variable "capacity_rebalance" {
   description = "Indicates whether capacity rebalance is enabled"
   type        = bool
@@ -715,12 +718,12 @@ variable "instance_refresh" {
       checkpoint_percentages       = optional(list(number))
       instance_warmup              = optional(number)
       max_healthy_percentage       = optional(number)
-      min_healthy_percentage       = optional(number, 33)
+      min_healthy_percentage       = optional(number)
       scale_in_protected_instances = optional(string)
       skip_matching                = optional(bool)
       standby_instances            = optional(string)
     }))
-    strategy = optional(string, "Rolling")
+    strategy = optional(string)
     triggers = optional(list(string))
   })
   default = {

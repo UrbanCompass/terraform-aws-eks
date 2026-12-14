@@ -163,6 +163,7 @@ variable "ami_id" {
   description = "The AMI from which to launch the instance. If not supplied, EKS will use its own default image"
   type        = string
   default     = ""
+  nullable    = false
 }
 
 variable "key_name" {
@@ -251,9 +252,18 @@ variable "capacity_reservation_specification" {
 variable "cpu_options" {
   description = "The CPU options for the instance"
   type = object({
-    amd_sev_snp      = optional(string)
-    core_count       = optional(number)
-    threads_per_core = optional(number)
+    amd_sev_snp           = optional(string)
+    core_count            = optional(number)
+    nested_virtualization = optional(string)
+    threads_per_core      = optional(number)
+  })
+  default = null
+}
+
+variable "network_performance_options" {
+  description = "The network performance options for the instance"
+  type = object({
+    bandwidth_weighting = optional(string)
   })
   default = null
 }
@@ -383,7 +393,6 @@ variable "network_interfaces" {
     primary_ipv6         = optional(bool)
     private_ip_address   = optional(string)
     security_groups      = optional(list(string), [])
-    subnet_id            = optional(string)
   }))
   default  = []
   nullable = false
@@ -394,6 +403,7 @@ variable "placement" {
   type = object({
     affinity                = optional(string)
     availability_zone       = optional(string)
+    group_id                = optional(string)
     group_name              = optional(string)
     host_id                 = optional(string)
     host_resource_group_arn = optional(string)
@@ -405,10 +415,9 @@ variable "placement" {
 }
 
 variable "create_placement_group" {
-  description = "Determines whether a placement group is created & used by the node group"
+  description = "Determines whether a placement group is created & used by the node group. Defaults to `true` when `enable_efa_support` is `true`, otherwise `false`. Set to `false` to use EFA without a placement group, or with an existing placement group provided through `placement.group_name`"
   type        = bool
-  default     = false
-  nullable    = false
+  default     = null
 }
 
 variable "private_dns_name_options" {
@@ -565,6 +574,7 @@ variable "update_config" {
   type = object({
     max_unavailable            = optional(number)
     max_unavailable_percentage = optional(number)
+    update_strategy            = optional(string)
   })
   default = {
     max_unavailable_percentage = 33
@@ -575,7 +585,28 @@ variable "update_config" {
 variable "node_repair_config" {
   description = "The node auto repair configuration for the node group"
   type = object({
-    enabled = optional(bool, true)
+    enabled                                 = optional(bool, true)
+    max_parallel_nodes_repaired_count       = optional(number)
+    max_parallel_nodes_repaired_percentage  = optional(number)
+    max_unhealthy_node_threshold_count      = optional(number)
+    max_unhealthy_node_threshold_percentage = optional(number)
+    node_repair_config_overrides = optional(list(object({
+      min_repair_wait_time_mins = number
+      node_monitoring_condition = string
+      node_unhealthy_reason     = string
+      repair_action             = string
+    })))
+  })
+  default = null
+}
+
+variable "warm_pool_config" {
+  description = "Configuration block with EC2 Auto Scaling warm pool settings. Including this block enables the warm pool; removing it disables and removes the warm pool"
+  type = object({
+    max_group_prepared_capacity = optional(number)
+    min_size                    = optional(number)
+    pool_state                  = optional(string)
+    reuse_on_scale_in           = optional(bool)
   })
   default = null
 }
